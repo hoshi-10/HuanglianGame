@@ -12,15 +12,13 @@
         </p>
       </div>
 
-      <!-- 实验要求图片，暂时注释，后续补充 -->
-      <!--
+      <!-- 实验要求图片 -->
       <div class="preview-image">
         <img
-          src="/images/实验预习.png"
+          src="/images/yuxi.png"
           alt="黄连中小檗碱含量测定实验要求"
         />
       </div>
-      -->
 
       <!-- 药典查询说明 -->
       <p class="experiment-text">
@@ -108,6 +106,17 @@ function finishPreview() {
   color: #606266;
   font-size: 18px;
   line-height: 2;
+}
+
+.preview-image {
+  text-align: center;
+}
+
+.preview-image img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
 }
 
 .experiment-text {

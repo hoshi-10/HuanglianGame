@@ -7,6 +7,7 @@
       </h1>
 
       <el-button
+        v-if="!hasProgress || isExperimentComplete"
         type="primary"
         size="large"
         class="start-button"
@@ -14,19 +15,90 @@
       >
         开始实验
       </el-button>
+
+      <div v-else class="home-actions">
+        <el-button
+          type="primary"
+          size="large"
+          class="start-button"
+          @click="continueExperiment"
+        >
+          继续实验
+        </el-button>
+        <el-button
+          size="large"
+          class="restart-button"
+          @click="restartExperiment"
+        >
+          重新开始
+        </el-button>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
+import { ElMessageBox } from 'element-plus'
 import { useRouter } from 'vue-router'
+import { useExperimentStore } from '../stores/experiment'
+
+defineOptions({ name: 'HomePage' })
 
 const router = useRouter()
+const experimentStore = useExperimentStore()
+const hasProgress = computed(() => experimentStore.hasProgress)
+const isExperimentComplete = computed(() => experimentStore.isExperimentComplete)
 
 function startExperiment() {
+  if (isExperimentComplete.value) {
+    experimentStore.resetExperiment()
+  }
+
   router.push({
     name: 'Preview',
   })
+}
+
+function continueExperiment() {
+  const moduleName = experimentStore.currentModule
+
+  if (moduleName === 'SamplePreparation') {
+    router.push({
+      name: moduleName,
+      query: { task: String(experimentStore.samplePreparation.currentTask) },
+    })
+    return
+  }
+
+  if (moduleName === 'MobilePhase') {
+    router.push({
+      name: moduleName,
+      query: { stage: experimentStore.mobilePhase.currentStage },
+    })
+    return
+  }
+
+  router.push({ name: moduleName })
+}
+
+async function restartExperiment() {
+  try {
+    await ElMessageBox.confirm(
+      '重新开始会清除当前实验进度和作答记录，确定重新开始吗？',
+      '重新开始实验',
+      {
+        confirmButtonText: '确定重新开始',
+        cancelButtonText: '继续当前实验',
+        type: 'warning',
+      },
+    )
+
+    experimentStore.resetExperiment()
+    await router.push({ name: 'Preview' })
+  } catch {
+    // 用户取消时保留现有进度。
+  }
 }
 </script>
 
@@ -61,6 +133,26 @@ function startExperiment() {
   border-radius: 6px;
   background-color: #2878c8;
   border-color: #2878c8;
+}
+
+.home-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.home-actions .start-button,
+.restart-button {
+  margin-left: 0;
+}
+
+.restart-button {
+  min-width: 180px;
+  height: 52px;
+  font-size: 18px;
+  border-radius: 6px;
 }
 
 .start-button:hover {

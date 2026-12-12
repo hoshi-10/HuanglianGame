@@ -63,7 +63,7 @@
         <el-alert
           v-else
           title="这次没关系！"
-          description="先回顾一下实验预习内容，准备好后再来挑战，相信你一定能掌握！"
+          description="请重新开始本模块，再次选择正确的配制方案。"
           type="error"
           :closable="false"
           show-icon
@@ -106,14 +106,14 @@
           </el-button>
         </div>
 
-        <!-- 错误答案：返回预习页 -->
+        <!-- 错误答案：重新开始当前模块 -->
         <div v-else class="experiment-actions">
           <el-button
             type="primary"
             class="experiment-primary-button"
-            @click="backToPreview"
+            @click="restartModule"
           >
-            返回实验预习，重新挑战
+            重新开始本模块
           </el-button>
         </div>
 
@@ -124,7 +124,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import AnswerOption from '../components/AnswerOption.vue'
@@ -140,7 +141,7 @@ const router = useRouter()
 const experimentStore = useExperimentStore()
 
 // 当前选择的答案
-const selectedAnswer = ref<AnswerOption | null>(null)
+const { referenceAnswer: selectedAnswer } = storeToRefs(experimentStore)
 
 // 是否已经答题
 const answered = computed(() => selectedAnswer.value !== null)
@@ -187,11 +188,10 @@ function goNext() {
   }
 }
 
-// 回答错误，返回实验预习
-function backToPreview() {
-  router.push({
-    name: 'Preview',
-  })
+// 重试时清空当前模块的答案，正常返回与刷新不清空。
+function restartModule() {
+  selectedAnswer.value = null
+  window.scrollTo({ top: 0 })
 }
 </script>
 

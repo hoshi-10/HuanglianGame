@@ -3,6 +3,8 @@ import { defineComponent, h } from 'vue'
 import Home from '../views/Home.vue'
 import Preview from '../views/Preview.vue'
 import ReferenceSolution from '../views/ReferenceSolution.vue'
+import SamplePreparation from '../views/SamplePreparation.vue'
+import MobilePhase from '../views/MobilePhase.vue'
 import {
   useExperimentStore,
   MODULE_ORDER,
@@ -49,7 +51,7 @@ const router = createRouter({
     {
       path: '/sample-preparation',
       name: 'SamplePreparation',
-      component: ModulePlaceholder,
+      component: SamplePreparation,
       meta: {
         title: '黄连供试品制备',
         moduleIndex: 2,
@@ -58,7 +60,7 @@ const router = createRouter({
     {
       path: '/mobile-phase',
       name: 'MobilePhase',
-      component: ModulePlaceholder,
+      component: MobilePhase,
       meta: {
         title: '流动相配制',
         moduleIndex: 3,
@@ -112,6 +114,60 @@ router.beforeEach((to) => {
     return {
       name: store.currentModule,
     }
+  }
+
+  // 任务使用独立的 URL 历史记录，允许回看，但不能跳过前置任务。
+  if (to.name === 'SamplePreparation') {
+    const record = store.samplePreparation
+    if (to.query.task === undefined) {
+      return {
+        name: 'SamplePreparation',
+        query: { ...to.query, task: String(record.currentTask) },
+        replace: true,
+      }
+    }
+
+    const rawTask = to.query.task
+    const task = typeof rawTask === 'string' && ['1', '2', '3', '4'].includes(rawTask)
+      ? Number(rawTask) : 0
+    const allowed = task === 1 ||
+      (task === 2 && record.taskOne.operationCompleted) ||
+      (task === 3 && record.taskOne.operationCompleted && record.taskTwo.completed) ||
+      (task === 4 && record.taskOne.operationCompleted && record.taskTwo.completed &&
+        record.taskThree.operationCompleted)
+
+    if (!allowed) {
+      store.resetSamplePreparation('任务未解锁或任务地址无效，已返回本模块任务一，请重新开始。')
+      return {
+        name: 'SamplePreparation',
+        query: { task: '1' },
+        replace: true,
+      }
+    }
+
+    record.currentTask = task as 1 | 2 | 3 | 4
+  }
+
+  if (to.name === 'MobilePhase') {
+    const record = store.mobilePhase
+    if (to.query.stage === undefined) {
+      return {
+        name: 'MobilePhase',
+        query: { ...to.query, stage: record.currentStage },
+        replace: true,
+      }
+    }
+    const stage = to.query.stage
+    if ((stage !== 'preparation' && stage !== 'ph') ||
+      (stage === 'ph' && !record.basicCompleted)) {
+      store.resetMobilePhase('尚未完成基础配制或页面地址无效，请从本模块第一步重新开始。')
+      return {
+        name: 'MobilePhase',
+        query: { stage: 'preparation' },
+        replace: true,
+      }
+    }
+    record.currentStage = stage
   }
 
   // 同步当前访问的实验模块

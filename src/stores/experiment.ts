@@ -1,5 +1,13 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import {
+  createSampleRecord,
+  createMobilePhaseRecord,
+  restoreMobilePhaseRecord,
+  isObject,
+  restoreSampleRecord,
+  type ReferenceAnswer,
+} from './answerRecords'
 
 // ================================
 // 一、六大实验模块
@@ -45,6 +53,107 @@ export const useExperimentStore = defineStore('experiment', () => {
   // pH 检测状态
   const phStatus = ref<PhStatus>('unset')
 
+  const referenceAnswer = ref<ReferenceAnswer | null>(null)
+  const samplePreparation = ref(createSampleRecord())
+  const mobilePhase = ref(createMobilePhaseRecord())
+  const storageKey = 'huanglian-experiment-v1'
+
+  // 在路由校验之前恢复进度，防止刷新时已解锁的页面被重定向。
+  try {
+    const raw = localStorage.getItem(storageKey)
+    const saved: unknown = raw ? JSON.parse(raw) : null
+    const restoredSample = isObject(saved) ? restoreSampleRecord(saved.samplePreparation) : null
+    const restoredMobile = isObject(saved) ? restoreMobilePhaseRecord(saved.mobilePhase) : null
+    if (isObject(saved) && saved.version === 1 &&
+      MODULE_ORDER.includes(saved.currentModule as ModuleName) &&
+      Array.isArray(saved.completedModules) &&
+      saved.completedModules.every((name: unknown) => MODULE_ORDER.includes(name as ModuleName)) &&
+      typeof saved.currentTaskStep === 'number' && Number.isInteger(saved.currentTaskStep) &&
+      saved.currentTaskStep >= 1 &&
+      (saved.phValue === null || (typeof saved.phValue === 'number' &&
+        Number.isInteger(saved.phValue) && saved.phValue >= 0 && saved.phValue <= 14)) &&
+      (saved.referenceAnswer === null || ['A', 'B', 'C'].includes(saved.referenceAnswer as string)) &&
+      restoredSample && restoredMobile) {
+      currentModule.value = saved.currentModule as ModuleName
+      completedModules.value = [...new Set(saved.completedModules as ModuleName[])]
+      currentTaskStep.value = saved.currentTaskStep
+      phValue.value = saved.phValue as number | null
+      phStatus.value = phValue.value === null ? 'unset' :
+        phValue.value === 4 ? 'qualified' : 'abnormal'
+      referenceAnswer.value = saved.referenceAnswer as ReferenceAnswer | null
+      samplePreparation.value = restoredSample
+      mobilePhase.value = restoredMobile
+      if (!restoredMobile.phSequence.passed) {
+        phValue.value = null
+        phStatus.value = 'unset'
+      }
+      if ((!restoredMobile.basicCompleted || !restoredMobile.phSequence.passed ||
+        phValue.value === null) && completedModules.value.includes('MobilePhase')) {
+        completedModules.value = completedModules.value.filter((name) => MODULE_ORDER.indexOf(name) < 3)
+        phValue.value = null
+        phStatus.value = 'unset'
+        if (MODULE_ORDER.indexOf(currentModule.value) > 3) {
+          currentModule.value = 'MobilePhase'
+          currentTaskStep.value = 1
+        }
+      }
+      // 原来的逐步点击不等同于排序答对，升级后撤销相关模块解锁。
+      if (!restoredSample.taskFour.completed && completedModules.value.includes('SamplePreparation')) {
+        completedModules.value = completedModules.value.filter((name) => MODULE_ORDER.indexOf(name) < 2)
+        phValue.value = null
+        phStatus.value = 'unset'
+        mobilePhase.value = createMobilePhaseRecord()
+        if (MODULE_ORDER.indexOf(currentModule.value) > 2) {
+          currentModule.value = 'SamplePreparation'
+          currentTaskStep.value = restoredSample.currentTask
+        }
+      }
+    }
+  } catch {
+    // 缓存损坏或浏览器禁用存储时，使用初始状态继续实验。
+  }
+
+  watch(
+    [currentModule, completedModules, currentTaskStep, phValue, referenceAnswer, samplePreparation, mobilePhase],
+    () => {
+      try {
+        localStorage.setItem(storageKey, JSON.stringify({
+          version: 1,
+          currentModule: currentModule.value,
+          completedModules: completedModules.value,
+          currentTaskStep: currentTaskStep.value,
+          phValue: phValue.value,
+          referenceAnswer: referenceAnswer.value,
+          samplePreparation: samplePreparation.value,
+          mobilePhase: mobilePhase.value,
+        }))
+      } catch {
+        // 存储不可用不影响当前页面答题。
+      }
+    },
+    { deep: true, flush: 'sync' },
+  )
+
+  function resetSamplePreparation(message = '') {
+    samplePreparation.value = createSampleRecord()
+    samplePreparation.value.failureMessage = message
+    currentTaskStep.value = 1
+    // 重做已完成模块时撤销本模块及后续模块的解锁记录。
+    completedModules.value = completedModules.value.filter((name) => MODULE_ORDER.indexOf(name) < 2)
+    phValue.value = null
+    phStatus.value = 'unset'
+    mobilePhase.value = createMobilePhaseRecord()
+  }
+
+  function resetMobilePhase(message = '') {
+    mobilePhase.value = createMobilePhaseRecord()
+    mobilePhase.value.failureMessage = message
+    currentTaskStep.value = 1
+    completedModules.value = completedModules.value.filter((name) => MODULE_ORDER.indexOf(name) < 3)
+    phValue.value = null
+    phStatus.value = 'unset'
+  }
+
 
   // ================================
   // 三、计算实验进度
@@ -54,6 +163,43 @@ export const useExperimentStore = defineStore('experiment', () => {
     return Math.round(
       (completedModules.value.length / MODULE_ORDER.length) * 100,
     )
+  })
+
+  const isExperimentComplete = computed(() =>
+    MODULE_ORDER.every((moduleName) => completedModules.value.includes(moduleName)),
+  )
+
+  const hasProgress = computed(() => {
+    const sample = samplePreparation.value
+    const mobile = mobilePhase.value
+
+    return completedModules.value.length > 0 ||
+      currentModule.value !== 'Preview' ||
+      referenceAnswer.value !== null ||
+      sample.currentTask !== 1 ||
+      sample.failureMessage !== '' ||
+      sample.taskOne.operationCompleted ||
+      sample.taskOne.selection.selectedIds.length > 0 ||
+      sample.taskOne.selection.passed ||
+      sample.taskTwo.selection.selectedIds.length > 0 ||
+      sample.taskTwo.selection.passed ||
+      sample.taskTwo.hclVolume !== '' ||
+      sample.taskTwo.methanolVolume !== '' ||
+      sample.taskTwo.completed ||
+      sample.taskThree.selection.selectedIds.length > 0 ||
+      sample.taskThree.selection.passed ||
+      sample.taskThree.operationCompleted ||
+      sample.taskFour.selection.selectedIds.length > 0 ||
+      sample.taskFour.selection.passed ||
+      sample.taskFour.sequence.selectedIds.length > 0 ||
+      sample.taskFour.completed ||
+      mobile.currentStage !== 'preparation' ||
+      mobile.failureMessage !== '' ||
+      mobile.selection.selectedIds.length > 0 ||
+      mobile.selection.passed ||
+      mobile.sequence.selectedIds.length > 0 ||
+      mobile.basicCompleted ||
+      phValue.value !== null
   })
 
 
@@ -122,8 +268,10 @@ export const useExperimentStore = defineStore('experiment', () => {
 
     currentModule.value = moduleName
 
-    // 进入模块时，从第一步开始
-    currentTaskStep.value = 1
+    // 正常返回或刷新时恢复该模块的任务，不清空作答。
+    currentTaskStep.value = moduleName === 'SamplePreparation'
+      ? samplePreparation.value.currentTask
+      : moduleName === 'MobilePhase' && mobilePhase.value.currentStage === 'ph' ? 2 : 1
   }
 
 
@@ -155,8 +303,10 @@ export const useExperimentStore = defineStore('experiment', () => {
 
   function setPhValue(value: number): boolean {
 
-    // 只允许选择老师要求的三个 pH 值
-    if (![3.0, 4.0, 5.0].includes(value)) {
+    // pH 档位为 0～14；操作步骤通过后才能提交一次实验结果。
+    if (!Number.isInteger(value) || value < 0 || value > 14 ||
+      !mobilePhase.value.basicCompleted || !mobilePhase.value.phSequence.passed ||
+      phValue.value !== null) {
       return false
     }
 
@@ -166,7 +316,7 @@ export const useExperimentStore = defineStore('experiment', () => {
     if (value === 4.0) {
       phStatus.value = 'qualified'
     } else {
-      // pH = 3.0 或 5.0，配制异常
+      // pH 偏高或偏低，保留异常结果用于后续图谱观察。
       phStatus.value = 'abnormal'
     }
 
@@ -185,9 +335,15 @@ export const useExperimentStore = defineStore('experiment', () => {
       return false
     }
 
+    if (moduleName === 'SamplePreparation' && !samplePreparation.value.taskFour.completed) {
+      return false
+    }
+
     // 流动相配制模块必须先完成 pH 测量
-    // 注意：pH = 3.0 或 5.0 也允许继续实验
-    if (moduleName === 'MobilePhase' && phStatus.value === 'unset') {
+    // 注意：pH 偏高或偏低也允许继续实验。
+    if (moduleName === 'MobilePhase' &&
+      (!mobilePhase.value.basicCompleted || !mobilePhase.value.phSequence.passed ||
+        phStatus.value === 'unset')) {
       return false
     }
 
@@ -235,6 +391,9 @@ export const useExperimentStore = defineStore('experiment', () => {
     phValue.value = null
 
     phStatus.value = 'unset'
+
+    referenceAnswer.value = null
+    resetSamplePreparation()
   }
 
 
@@ -250,9 +409,14 @@ export const useExperimentStore = defineStore('experiment', () => {
     currentTaskStep,
     phValue,
     phStatus,
+    referenceAnswer,
+    samplePreparation,
+    mobilePhase,
 
     // 计算属性
     progress,
+    hasProgress,
+    isExperimentComplete,
     chromatogramType,
 
     // 实验操作方法
@@ -263,6 +427,8 @@ export const useExperimentStore = defineStore('experiment', () => {
     setPhValue,
     completeModule,
     resetExperiment,
+    resetSamplePreparation,
+    resetMobilePhase,
 
   }
 

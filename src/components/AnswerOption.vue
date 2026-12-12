@@ -1,12 +1,14 @@
 <template>
   <el-button
     class="answer-option"
+    :class="{ 'answer-option--compact': compact }"
     :type="type"
     :disabled="disabled"
     @click="emit('select')"
   >
     <span class="option-content">
-      <strong>{{ label }}.</strong>
+      <slot name="image" />
+      <strong v-if="!hideLabel">{{ label }}.</strong>
       {{ content }}
     </span>
   </el-button>
@@ -14,15 +16,19 @@
 
 <script setup lang="ts">
 interface Props {
-  label: string
+  label?: string
   content: string
   type?: 'default' | 'primary' | 'success' | 'warning' | 'danger' | 'info'
   disabled?: boolean
+  compact?: boolean
+  hideLabel?: boolean
 }
 
 withDefaults(defineProps<Props>(), {
   type: 'default',
   disabled: false,
+  compact: false,
+  hideLabel: false,
 })
 
 const emit = defineEmits<{
@@ -96,5 +102,24 @@ const emit = defineEmits<{
   .option-content {
     font-size: 15px;
   }
+}
+
+/* 紧凑模式只用于图片题，普通文字题保持原有样式。 */
+.answer-option.answer-option--compact {
+  min-width: 0;
+  min-height: 190px;
+  padding: 10px;
+  align-items: stretch;
+  font-size: 15px;
+}
+
+.answer-option--compact :deep(> span) {
+  width: 100%;
+  min-width: 0;
+}
+
+.answer-option--compact .option-content {
+  font-size: 15px;
+  line-height: 1.5;
 }
 </style>
