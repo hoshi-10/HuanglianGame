@@ -28,6 +28,7 @@ export const instruments = createMaterials('仪器组一', [
   ['lz', '滤纸'],
   ['tjt', '铁架台'],
   ['rlp', '容量瓶'],
+  ['lt-045um', '0.45 μm 滤头'],
   ['zslt', '一次性针式滤头（微孔滤膜）'],
 ])
 

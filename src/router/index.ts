@@ -5,6 +5,8 @@ import Preview from '../views/Preview.vue'
 import ReferenceSolution from '../views/ReferenceSolution.vue'
 import SamplePreparation from '../views/SamplePreparation.vue'
 import MobilePhase from '../views/MobilePhase.vue'
+import Determination from '../views/Determination.vue'
+import Chromatogram from '../views/Chromatogram.vue'
 import {
   useExperimentStore,
   MODULE_ORDER,
@@ -69,7 +71,7 @@ const router = createRouter({
     {
       path: '/determination',
       name: 'Determination',
-      component: ModulePlaceholder,
+      component: Determination,
       meta: {
         title: '液相色谱测定',
         moduleIndex: 4,
@@ -78,7 +80,7 @@ const router = createRouter({
     {
       path: '/chromatogram',
       name: 'Chromatogram',
-      component: ModulePlaceholder,
+      component: Chromatogram,
       meta: {
         title: '上机检测与图谱辨析',
         moduleIndex: 5,

@@ -101,6 +101,45 @@ export function isSelectionRecord(value: unknown): value is SelectionRecord {
     (value.wrongItemId === null || typeof value.wrongItemId === 'string')
 }
 
+export interface DeterminationRecord {
+  instrumentSelected: boolean
+  filterConfirmed: boolean
+  parametersConfirmed: boolean
+  balancePrepared: boolean
+  failureMessage: string
+}
+
+export function createDeterminationRecord(): DeterminationRecord {
+  return {
+    instrumentSelected: false,
+    filterConfirmed: false,
+    parametersConfirmed: false,
+    balancePrepared: false,
+    failureMessage: '',
+  }
+}
+
+export function restoreDeterminationRecord(value: unknown): DeterminationRecord | null {
+  if (value === undefined) return createDeterminationRecord()
+  if (!isObject(value) ||
+    typeof value.instrumentSelected !== 'boolean' ||
+    typeof value.filterConfirmed !== 'boolean' ||
+    typeof value.parametersConfirmed !== 'boolean' ||
+    typeof (value.balancePrepared ?? false) !== 'boolean' ||
+    typeof value.failureMessage !== 'string' ||
+    (value.filterConfirmed && !value.instrumentSelected) ||
+    (value.parametersConfirmed && !value.filterConfirmed) ||
+    ((value.balancePrepared ?? false) && !value.parametersConfirmed)) return null
+
+  return {
+    instrumentSelected: value.instrumentSelected,
+    filterConfirmed: value.filterConfirmed,
+    parametersConfirmed: value.parametersConfirmed,
+    balancePrepared: (value.balancePrepared as boolean | undefined) ?? false,
+    failureMessage: value.failureMessage,
+  }
+}
+
 export interface MobilePhaseRecord {
   currentStage: 'preparation' | 'ph'
   selection: SelectionRecord

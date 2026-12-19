@@ -33,7 +33,7 @@
 
   <AnswerOption
     label="B"
-    content="称取约 9.05 mg 对照品，选用万分之一（分度值 0.1 mg）天平，定容至 10 mL 得到储备液，再逐级稀释得到目标浓度"
+    content="称取约 9.05 mg 对照品，选用十万分之一（分度值 0.01 mg）天平，定容至 10 mL 得到储备液，再逐级稀释得到目标浓度"
     :type="getOptionType('B')"
     :disabled="answered"
     @select="selectAnswer('B')"
@@ -76,22 +76,7 @@
           </template>
 
           <div class="explanation-item">
-            <strong>A. </strong>
-            虽然理论能称，但对照品价格高，微量直接称量风险高，不是常规优选。
-          </div>
-
-          <el-divider />
-
-          <div class="explanation-item correct-explanation">
-            <strong>B. 正确答案。</strong>
-            称量质量变大，相对误差更小，万分之一天平足够，兼顾准确度与成本，是药典实验室常用方案。
-          </div>
-
-          <el-divider />
-
-          <div class="explanation-item">
-            <strong>C. </strong>
-            0.905 mg 用万分之一天平称量，相对误差偏大，不满足精密称定要求。
+            药典凡例中明确指出，精密称定应精确至所取重量的千分之一。这意味着，如果需要称取5mg的对照品，精确度需要达到0.001mg，即百万分之一的准确度。然而，一般的实验室配备的是十万分之一的微量天平，因此，为了确保称量的准确性，称取量应至少为10mg，最好不少于8mg。
           </div>
         </el-card>
 
@@ -259,10 +244,6 @@ function restartModule() {
   color: #606266;
   font-size: 16px;
   line-height: 2;
-}
-
-.correct-explanation {
-  color: #67c23a;
 }
 
 .experiment-actions {

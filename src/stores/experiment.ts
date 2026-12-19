@@ -3,6 +3,8 @@ import { computed, ref, watch } from 'vue'
 import {
   createSampleRecord,
   createMobilePhaseRecord,
+  createDeterminationRecord,
+  restoreDeterminationRecord,
   restoreMobilePhaseRecord,
   isObject,
   restoreSampleRecord,
@@ -56,6 +58,7 @@ export const useExperimentStore = defineStore('experiment', () => {
   const referenceAnswer = ref<ReferenceAnswer | null>(null)
   const samplePreparation = ref(createSampleRecord())
   const mobilePhase = ref(createMobilePhaseRecord())
+  const determination = ref(createDeterminationRecord())
   const storageKey = 'huanglian-experiment-v1'
 
   // 在路由校验之前恢复进度，防止刷新时已解锁的页面被重定向。
@@ -64,6 +67,8 @@ export const useExperimentStore = defineStore('experiment', () => {
     const saved: unknown = raw ? JSON.parse(raw) : null
     const restoredSample = isObject(saved) ? restoreSampleRecord(saved.samplePreparation) : null
     const restoredMobile = isObject(saved) ? restoreMobilePhaseRecord(saved.mobilePhase) : null
+    const restoredDetermination = isObject(saved)
+      ? restoreDeterminationRecord(saved.determination) : null
     if (isObject(saved) && saved.version === 1 &&
       MODULE_ORDER.includes(saved.currentModule as ModuleName) &&
       Array.isArray(saved.completedModules) &&
@@ -73,7 +78,7 @@ export const useExperimentStore = defineStore('experiment', () => {
       (saved.phValue === null || (typeof saved.phValue === 'number' &&
         Number.isInteger(saved.phValue) && saved.phValue >= 0 && saved.phValue <= 14)) &&
       (saved.referenceAnswer === null || ['A', 'B', 'C'].includes(saved.referenceAnswer as string)) &&
-      restoredSample && restoredMobile) {
+      restoredSample && restoredMobile && restoredDetermination) {
       currentModule.value = saved.currentModule as ModuleName
       completedModules.value = [...new Set(saved.completedModules as ModuleName[])]
       currentTaskStep.value = saved.currentTaskStep
@@ -83,6 +88,7 @@ export const useExperimentStore = defineStore('experiment', () => {
       referenceAnswer.value = saved.referenceAnswer as ReferenceAnswer | null
       samplePreparation.value = restoredSample
       mobilePhase.value = restoredMobile
+      determination.value = restoredDetermination
       if (!restoredMobile.phSequence.passed) {
         phValue.value = null
         phStatus.value = 'unset'
@@ -108,13 +114,28 @@ export const useExperimentStore = defineStore('experiment', () => {
           currentTaskStep.value = restoredSample.currentTask
         }
       }
+      if (!restoredDetermination.balancePrepared && completedModules.value.includes('Determination')) {
+        completedModules.value = completedModules.value.filter((name) => MODULE_ORDER.indexOf(name) < 4)
+        if (MODULE_ORDER.indexOf(currentModule.value) > 4) {
+          currentModule.value = 'Determination'
+          currentTaskStep.value = 1
+        }
+      }
+      if (!restoredDetermination.parametersConfirmed &&
+        completedModules.value.includes('Determination')) {
+        completedModules.value = completedModules.value.filter((name) => MODULE_ORDER.indexOf(name) < 4)
+        if (MODULE_ORDER.indexOf(currentModule.value) > 4) {
+          currentModule.value = 'Determination'
+          currentTaskStep.value = 1
+        }
+      }
     }
   } catch {
     // 缓存损坏或浏览器禁用存储时，使用初始状态继续实验。
   }
 
   watch(
-    [currentModule, completedModules, currentTaskStep, phValue, referenceAnswer, samplePreparation, mobilePhase],
+    [currentModule, completedModules, currentTaskStep, phValue, referenceAnswer, samplePreparation, mobilePhase, determination],
     () => {
       try {
         localStorage.setItem(storageKey, JSON.stringify({
@@ -126,6 +147,7 @@ export const useExperimentStore = defineStore('experiment', () => {
           referenceAnswer: referenceAnswer.value,
           samplePreparation: samplePreparation.value,
           mobilePhase: mobilePhase.value,
+          determination: determination.value,
         }))
       } catch {
         // 存储不可用不影响当前页面答题。
@@ -143,6 +165,7 @@ export const useExperimentStore = defineStore('experiment', () => {
     phValue.value = null
     phStatus.value = 'unset'
     mobilePhase.value = createMobilePhaseRecord()
+    determination.value = createDeterminationRecord()
   }
 
   function resetMobilePhase(message = '') {
@@ -152,6 +175,14 @@ export const useExperimentStore = defineStore('experiment', () => {
     completedModules.value = completedModules.value.filter((name) => MODULE_ORDER.indexOf(name) < 3)
     phValue.value = null
     phStatus.value = 'unset'
+    determination.value = createDeterminationRecord()
+  }
+
+  function resetDetermination(message = '') {
+    determination.value = createDeterminationRecord()
+    determination.value.failureMessage = message
+    currentTaskStep.value = 1
+    completedModules.value = completedModules.value.filter((name) => MODULE_ORDER.indexOf(name) < 4)
   }
 
 
@@ -199,6 +230,10 @@ export const useExperimentStore = defineStore('experiment', () => {
       mobile.selection.passed ||
       mobile.sequence.selectedIds.length > 0 ||
       mobile.basicCompleted ||
+      determination.value.instrumentSelected ||
+      determination.value.filterConfirmed ||
+      determination.value.parametersConfirmed ||
+      determination.value.failureMessage !== '' ||
       phValue.value !== null
   })
 
@@ -339,6 +374,10 @@ export const useExperimentStore = defineStore('experiment', () => {
       return false
     }
 
+    if (moduleName === 'Determination' && !determination.value.balancePrepared) {
+      return false
+    }
+
     // 流动相配制模块必须先完成 pH 测量
     // 注意：pH 偏高或偏低也允许继续实验。
     if (moduleName === 'MobilePhase' &&
@@ -394,6 +433,7 @@ export const useExperimentStore = defineStore('experiment', () => {
 
     referenceAnswer.value = null
     resetSamplePreparation()
+    determination.value = createDeterminationRecord()
   }
 
 
@@ -412,6 +452,7 @@ export const useExperimentStore = defineStore('experiment', () => {
     referenceAnswer,
     samplePreparation,
     mobilePhase,
+    determination,
 
     // 计算属性
     progress,
@@ -429,6 +470,7 @@ export const useExperimentStore = defineStore('experiment', () => {
     resetExperiment,
     resetSamplePreparation,
     resetMobilePhase,
+    resetDetermination,
 
   }
 
