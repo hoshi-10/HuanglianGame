@@ -9,7 +9,7 @@
 
     <MaterialSelection
       v-model="record.selection"
-      :required-instruments="['lz', 'ld', 'rlp', 'yyg', 'zslt']"
+      :required-instruments="['lz', 'ld', 'rlp', 'yyg', 'lm-045-yj']"
       :required-reagents="['jc']"
       :locked="locked || record.completed"
       @submit="emit('submit')"

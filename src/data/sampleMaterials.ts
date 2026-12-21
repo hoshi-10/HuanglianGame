@@ -28,12 +28,12 @@ export const instruments = createMaterials('仪器组一', [
   ['lz', '滤纸'],
   ['tjt', '铁架台'],
   ['rlp', '容量瓶'],
-  ['lt-045um', '0.45 μm 滤头'],
-  ['zslt', '一次性针式滤头（微孔滤膜）'],
+  ['lm-045-sx', '0.45μm水系滤膜'],
+  ['lm-045-yj', '0.45μm有机系滤膜'],
+  ['lm-022-sx', '0.22μm水系滤膜'],
+  ['lm-022-yj', '0.22μm有机系滤膜'],
+  ['ld', '漏斗'],
 ])
-
-// 暂无普通漏斗图片，保留可选择的文字项，不使用分液漏斗替代。
-instruments.push({ id: 'ld', name: '漏斗' })
 
 export const reagents = createMaterials('试剂', [
   ['jc', '甲醇'],

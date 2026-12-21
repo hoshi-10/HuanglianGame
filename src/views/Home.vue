@@ -6,6 +6,10 @@
         黄连中小檗碱含量测定虚拟仿真实验
       </h1>
 
+      <p class="home-description">
+        某批黄连原料，按药典测定小檗碱并判断是否符合限度；若不合格，分析是样品、前处理、色谱条件还是操作问题。
+      </p>
+
       <el-button
         v-if="!hasProgress || isExperimentComplete"
         type="primary"
@@ -119,11 +123,19 @@ async function restartExperiment() {
 }
 
 .home-title {
-  margin-bottom: 60px;
+  margin-bottom: 24px;
   color: #303133;
   font-size: 36px;
   font-weight: 700;
   letter-spacing: 2px;
+}
+
+.home-description {
+  max-width: 900px;
+  margin: 0 auto 40px;
+  color: #606266;
+  font-size: 18px;
+  line-height: 2;
 }
 
 .start-button {
@@ -161,6 +173,10 @@ async function restartExperiment() {
 }
 
 @media (max-width: 768px) {
+  .home-description {
+    font-size: 16px;
+  }
+
   .home-title {
     font-size: 26px;
     line-height: 1.6;
