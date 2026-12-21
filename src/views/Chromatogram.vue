@@ -20,21 +20,6 @@
           />
         </figure>
 
-        <el-alert
-          v-if="isQualified"
-          title="pH 适配离子对体系，生物碱保留稳定，分离度符合药典要求。"
-          type="success"
-          :closable="false"
-          show-icon
-        />
-        <el-alert
-          v-else
-          title="pH 偏离法定范围，离子对结合失效，检测结果异常。"
-          description="图谱表现为峰拖尾、峰重叠或基线紊乱，无法用于可靠定量。"
-          type="error"
-          :closable="false"
-          show-icon
-        />
       </section>
 
       <el-alert
@@ -46,20 +31,22 @@
         show-icon
       />
 
+      <p v-if="!observationsCompleted" class="experiment-text">请完成三种 pH 图谱观察后结束实验。</p>
       <div v-if="!isCompleted" class="experiment-actions">
         <el-button
           type="primary"
           class="experiment-primary-button"
+          :disabled="!observationsCompleted"
           @click="finishExperiment"
         >
-          实验通关完成
+          完成实验
         </el-button>
       </div>
 
       <el-alert
         v-else
         class="completion-result"
-        title="实验通关完成"
+        title="完成实验"
         description="请观察色谱图，并根据实验过程和结果撰写实验报告。"
         type="success"
         :closable="false"
@@ -80,7 +67,7 @@ const store = useExperimentStore()
 const phValueLabel = computed(() =>
   store.phValue === null ? '未记录' : store.phValue.toFixed(1),
 )
-const isQualified = computed(() => store.phStatus === 'qualified')
+const observationsCompleted = computed(() => Object.values(store.observations).every(item => item.submitted))
 const isCompleted = computed(() =>
   store.completedModules.includes('Chromatogram'),
 )
@@ -93,15 +80,8 @@ const chartImage = computed(() => {
     : `${base}chromatogram-ph5.0.png`
 })
 
-const chartTitle = computed(() =>
-  isQualified.value ? '标准合格色谱图' : '异常不合格色谱图',
-)
-
-const chartAlt = computed(() =>
-  isQualified.value
-    ? 'pH 4.0 标准合格色谱图'
-    : `pH ${store.phValue?.toFixed(1) ?? '未知'} 异常色谱图`,
-)
+const chartTitle = computed(() => '色谱图')
+const chartAlt = computed(() => '流动相 pH 对应的色谱图')
 
 function finishExperiment() {
   if (store.phValue === null || store.phStatus === 'unset') {
@@ -110,7 +90,7 @@ function finishExperiment() {
   }
 
   if (!store.completeModule('Chromatogram')) {
-    ElMessage.error('实验未完成，请检查前序模块进度')
+    ElMessage.info('图谱观察确认功能将在下一步接入，请先保留当前记录')
   }
 }
 </script>

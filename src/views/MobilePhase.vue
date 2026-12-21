@@ -5,15 +5,6 @@
         <h1 class="experiment-title">流动相配制</h1>
       </div>
 
-      <el-alert
-        v-if="record.failureMessage"
-        class="failure-result"
-        title="本次操作有误，已返回本模块第一步，请重新开始"
-        :description="record.failureMessage"
-        type="error"
-        :closable="false"
-        show-icon
-      />
 
       <template v-if="record.currentStage === 'preparation'">
       <p class="experiment-text">
@@ -24,32 +15,25 @@
       <p class="experiment-question">请选择本任务需要的全部仪器和试剂（多选）。</p>
 
       <MaterialSelection
-        :key="attempt"
         v-model="record.selection"
         :groups="mobilePhaseGroups"
-        :required-instruments="['ph']"
-        :required-reagents="['yj', 'water', 'kh2po4', 'sds', 'h3po4-10']"
         :locked="false"
-        @submit="clearFailureMessage"
-        @fail="handleFailure"
       />
 
-      <div v-if="record.selection.passed" class="preparation-section">
+      <div v-if="record.selection.submitted" class="preparation-section">
         <h2 class="task-title">基础配制</h2>
         <SequenceQuestion
           v-model="record.sequence"
           :steps="mobilePhaseSequence"
           :locked="record.basicCompleted"
-          @submit="clearFailureMessage"
-          @pass="record.basicCompleted = true"
-          @fail="handleFailure"
+          @submit="record.basicCompleted = true"
         />
         <el-alert
           v-if="record.basicCompleted"
           class="preparation-result"
           title="基础配制步骤已确认"
           description="已完成本页操作。"
-          type="success"
+          type="info"
           :closable="false"
           show-icon
         />
@@ -62,9 +46,6 @@
       </template>
       <PhOperation
         v-else
-        :key="attempt"
-        @submit="clearFailureMessage"
-        @fail="handleFailure"
         @finish="finishModule"
       />
     </div>
@@ -72,7 +53,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import SequenceQuestion from '../components/SequenceQuestion.vue'
@@ -88,24 +69,10 @@ const store = useExperimentStore()
 const router = useRouter()
 const route = useRoute()
 const record = computed(() => store.mobilePhase)
-const attempt = ref(0)
 watch(() => route.fullPath, () => window.scrollTo({ top: 0 }))
-
-function clearFailureMessage() {
-  record.value.failureMessage = ''
-}
-
-function handleFailure(message: string) {
-  store.resetMobilePhase(message)
-  attempt.value += 1
-  ElMessage.error('操作有误，已返回本模块第一步，请重新开始')
-  router.replace({ name: 'MobilePhase', query: { stage: 'preparation' } })
-  window.scrollTo({ top: 0 })
-}
 
 function goPhOperation() {
   if (!record.value.basicCompleted) return
-  clearFailureMessage()
   router.push({ name: 'MobilePhase', query: { stage: 'ph' } })
 }
 

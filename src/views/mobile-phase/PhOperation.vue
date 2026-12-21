@@ -6,12 +6,11 @@
     <SequenceQuestion
       v-model="record.phSequence"
       :steps="phOperationSequence"
-      :locked="record.phSequence.passed"
+      :locked="record.phSequence.submitted"
       @submit="emit('submit')"
-      @fail="emit('fail', $event)"
     />
 
-    <section v-if="record.phSequence.passed" class="ph-section">
+    <section v-if="record.phSequence.submitted" class="ph-section">
       <h2 class="task-title">调节流动相 pH</h2>
       <p class="experiment-text">
         请在 0～14 的范围内选择流动相 pH，每档为 1 个 pH 单位，选择后点击确认。
@@ -49,25 +48,12 @@
         </el-button>
       </div>
       <div v-else class="ph-result">
-        <div v-if="qualified" class="experiment-actions">
-          <el-button type="success" class="experiment-primary-button" @click="emit('finish')">
-            流动相配制合格，可上机检测
+        <p class="experiment-text">已提交</p>
+        <div class="experiment-actions">
+          <el-button type="primary" class="experiment-primary-button" @click="emit('finish')">
+            继续上机
           </el-button>
         </div>
-        <template v-else>
-          <el-alert
-            :title="deviationTitle"
-            description="离子对体系失衡，将出现异常色谱行为，可继续上机观察错误结果。"
-            type="error"
-            :closable="false"
-            show-icon
-          />
-          <div class="experiment-actions">
-            <el-button type="primary" class="experiment-primary-button" @click="emit('finish')">
-              继续上机
-            </el-button>
-          </div>
-        </template>
       </div>
     </section>
   </div>
@@ -82,7 +68,6 @@ import { useExperimentStore } from '../../stores/experiment'
 
 const emit = defineEmits<{
   (event: 'submit'): void
-  (event: 'fail', message: string): void
   (event: 'finish'): void
 }>()
 const store = useExperimentStore()
@@ -90,7 +75,6 @@ const record = computed(() => store.mobilePhase)
 const phImage = `${import.meta.env.BASE_URL}images/仪器组二/ph.jpg`
 const marks = { 0: '0', 2: '2', 4: '4', 6: '6', 8: '8', 10: '10', 12: '12', 14: '14' }
 const submitted = computed(() => store.phValue !== null)
-const qualified = computed(() => store.phStatus === 'qualified')
 // 输入框被清空时不把 undefined 写入持久化记录。
 const phDraft = computed({
   get: () => record.value.phDraft,
@@ -100,18 +84,13 @@ const phDraft = computed({
     }
   },
 })
-const deviationTitle = computed(() => {
-  const value = store.phValue
-  if (value === null) return ''
-  return `当前 pH=${value.toFixed(1)}，pH ${value < 4 ? '偏低' : '偏高'}`
-})
 
 function formatPh(value: number) {
   return `pH=${value.toFixed(1)}`
 }
 
 function confirmPh() {
-  if (!record.value.basicCompleted || !record.value.phSequence.passed || submitted.value) return
+  if (!record.value.basicCompleted || !record.value.phSequence.submitted || submitted.value) return
   emit('submit')
   if (!store.setPhValue(record.value.phDraft)) {
     ElMessage.warning('请选择 0～14 范围内的 pH 档位')

@@ -5,15 +5,6 @@
         <h1 class="experiment-title">液相色谱测定</h1>
       </div>
 
-      <el-alert
-        v-if="record.failureMessage"
-        class="failure-result"
-        title="本次操作有误，已返回本模块第一步，请重新开始"
-        :description="record.failureMessage"
-        type="error"
-        :closable="false"
-        show-icon
-      />
 
       <section>
         <h2 class="task-title">选择仪器</h2>
@@ -26,8 +17,8 @@
             :label="String(index + 1)"
             :content="item.name"
             :image="item.image ?? ''"
-            :selected="record.instrumentSelected && item.id === 'hplc'"
-            :type="record.instrumentSelected && item.id === 'hplc' ? 'success' : 'default'"
+            :selected="record.instrumentAnswer === item.id"
+            :type="record.instrumentAnswer === item.id ? 'primary' : 'default'"
             :disabled="record.instrumentSelected"
             @select="selectInstrument(item.id)"
           />
@@ -42,13 +33,14 @@
           <AnswerOption
             label="A"
             content="有机系 0.45 μm 滤头过滤"
-            :type="record.filterConfirmed ? 'success' : 'default'"
+            :type="record.filterAnswer === 'organic' ? 'primary' : 'default'"
             :disabled="record.filterConfirmed"
             @select="selectFilter('organic')"
           />
           <AnswerOption
             label="B"
             content="水系 0.45 μm 滤头过滤"
+            :type="record.filterAnswer === 'aqueous' ? 'primary' : 'default'"
             :disabled="record.filterConfirmed"
             @select="selectFilter('aqueous')"
           />
@@ -106,30 +98,13 @@ const record = computed(() => store.determination)
 
 function selectInstrument(id: string) {
   if (record.value.instrumentSelected) return
-
-  if (id !== 'hplc') {
-    handleFailure('仪器选择错误，请选择液相色谱仪。')
-    return
-  }
-
+  record.value.instrumentAnswer = id
   record.value.instrumentSelected = true
 }
-
 function selectFilter(type: 'organic' | 'aqueous') {
   if (record.value.filterConfirmed) return
-
-  if (type !== 'organic') {
-    handleFailure('滤头类型选择错误，应使用有机系 0.45 μm 滤头。')
-    return
-  }
-
+  record.value.filterAnswer = type
   record.value.filterConfirmed = true
-}
-
-function handleFailure(message: string) {
-  store.resetDetermination(message)
-  ElMessage.error('操作有误，已返回本模块第一步，请重新开始')
-  window.scrollTo({ top: 0 })
 }
 
 function confirmParameters() {

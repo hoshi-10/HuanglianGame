@@ -8,14 +8,11 @@
 
     <MaterialSelection
       v-model="record.selection"
-      :required-instruments="['qfzytp', 'yyg']"
-      :required-reagents="['jc', 'hcl']"
       :locked="locked || record.completed"
       @submit="emit('submit')"
-      @fail="emit('fail', $event)"
     />
 
-    <div v-if="record.selection.passed" class="volume-question">
+    <div v-if="record.selection.submitted" class="volume-question">
       <p class="experiment-question">
         分别量取盐酸和甲醇于放置有称好并过筛的黄连粉末的锥形瓶中。
       </p>
@@ -45,7 +42,7 @@
           :disabled="locked"
           @click="confirmVolumes"
         >
-          确认答案
+          {{ record.submitted ? '已提交，继续' : '确认答案' }}
         </el-button>
       </div>
     </div>
@@ -55,6 +52,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { ElMessage } from 'element-plus'
 import MaterialSelection from '../../components/MaterialSelection.vue'
 import { useExperimentStore } from '../../stores/experiment'
 
@@ -65,30 +63,23 @@ const props = defineProps<{ locked: boolean }>()
 const emit = defineEmits<{
   (event: 'complete'): void
   (event: 'submit'): void
-  (event: 'fail', message: string): void
 }>()
 
 function confirmVolumes() {
-  if (props.locked || !record.value.selection.passed) return
-
-  emit('submit')
-
-  if (!record.value.hclVolume.trim() || !record.value.methanolVolume.trim()) {
-    emit('fail', '体积未填写完整，已返回本模块任务一，请重新开始。')
-    return
+  if (props.locked || !record.value.selection.submitted) return
+  if (!record.value.submitted) {
+    if (!record.value.hclVolume.trim() || !record.value.methanolVolume.trim()) {
+      ElMessage.warning('请填写完整体积后再提交')
+      return
+    }
+    record.value.studentAnswer = [record.value.hclVolume, record.value.methanolVolume]
+    record.value.submitted = true
+    record.value.completed = true
+    emit('submit')
   }
-
-  const hcl = Number(record.value.hclVolume.trim())
-  const methanol = Number(record.value.methanolVolume.trim())
-
-  if (!Number.isFinite(hcl) || !Number.isFinite(methanol) || hcl !== 0.5 || methanol !== 49.5) {
-    emit('fail', '体积填写错误，请返回本模块第一步重新开始。')
-    return
-  }
-
-  record.value.completed = true
   emit('complete')
 }
+
 </script>
 
 <style scoped>

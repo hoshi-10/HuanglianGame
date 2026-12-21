@@ -1,5 +1,4 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { defineComponent, h } from 'vue'
 import Home from '../views/Home.vue'
 import Preview from '../views/Preview.vue'
 import ReferenceSolution from '../views/ReferenceSolution.vue'
@@ -7,25 +6,24 @@ import SamplePreparation from '../views/SamplePreparation.vue'
 import MobilePhase from '../views/MobilePhase.vue'
 import Determination from '../views/Determination.vue'
 import Chromatogram from '../views/Chromatogram.vue'
+import ExperimentResult from '../views/ExperimentResult.vue'
 import {
   useExperimentStore,
   MODULE_ORDER,
   type ModuleName,
 } from '../stores/experiment'
 
-// 临时占位页面
-// 后续制作真实页面时，再替换成对应的 Vue 页面组件
-const ModulePlaceholder = defineComponent({
-  setup() {
-    return () => h('div', '实验页面正在建设中...')
-  },
-})
-
 // 创建路由
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
 
   routes: [
+    {
+      path: '/experiment-result',
+      name: 'ExperimentResult',
+      component: ExperimentResult,
+      meta: { title: '实验结果' },
+    },
     {
       path: '/',
       name: 'Home',
@@ -98,6 +96,12 @@ router.beforeEach((to) => {
 
   const store = useExperimentStore()
 
+  // 全部实验完成后才公开成绩和答案，不改变当前实验模块记录。
+  if (to.name === 'ExperimentResult') {
+    return store.isExperimentComplete && store.questionResults.every(item => item.submitted)
+      ? true : { name: store.currentModule }
+  }
+
   // 获取目标模块名称
   const targetModule = String(to.name)
 
@@ -139,7 +143,6 @@ router.beforeEach((to) => {
         record.taskThree.operationCompleted)
 
     if (!allowed) {
-      store.resetSamplePreparation('任务未解锁或任务地址无效，已返回本模块任务一，请重新开始。')
       return {
         name: 'SamplePreparation',
         query: { task: '1' },
@@ -162,7 +165,6 @@ router.beforeEach((to) => {
     const stage = to.query.stage
     if ((stage !== 'preparation' && stage !== 'ph') ||
       (stage === 'ph' && !record.basicCompleted)) {
-      store.resetMobilePhase('尚未完成基础配制或页面地址无效，请从本模块第一步重新开始。')
       return {
         name: 'MobilePhase',
         query: { stage: 'preparation' },

@@ -11,23 +11,23 @@
           :image="item.image"
           :selected="record.selectedIds.includes(item.id)"
           :type="getOptionType(item.id)"
-          :disabled="locked || record.passed"
+          :disabled="locked || record.submitted"
           @select="toggleItem(item.id)"
         />
     </div>
   </section>
 
-  <div v-if="!record.passed" class="selection-actions">
+  <div v-if="!record.submitted" class="selection-actions">
     <el-button type="primary" :disabled="locked" @click="confirmSelection">
       确认选择
     </el-button>
   </div>
 
   <el-alert
-    v-if="record.passed"
+    v-if="record.submitted"
     class="selection-result"
-    title="仪器和试剂选择正确，请继续完成本任务操作。"
-    type="success"
+    title="已提交，请继续完成本任务操作。"
+    type="info"
     :closable="false"
     show-icon
   />
@@ -35,6 +35,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { ElMessage } from 'element-plus'
 import ImageAnswerOption from './ImageAnswerOption.vue'
 import { instruments, reagents, type Material } from '../data/sampleMaterials'
 import type { SelectionRecord } from '../stores/answerRecords'
@@ -42,16 +43,12 @@ import type { SelectionRecord } from '../stores/answerRecords'
 const record = defineModel<SelectionRecord>({ required: true })
 
 const props = defineProps<{
-  requiredInstruments: string[]
-  requiredReagents: string[]
   locked: boolean
   groups?: { title: string; items: Material[] }[]
 }>()
 
 const emit = defineEmits<{
   (event: 'submit'): void
-  (event: 'pass'): void
-  (event: 'fail', message: string): void
 }>()
 
 const defaultGroups = [
@@ -60,44 +57,32 @@ const defaultGroups = [
 ]
 const groups = computed(() => props.groups ?? defaultGroups)
 
-function fail(message: string) {
-  emit('fail', message)
-}
-
 function toggleItem(id: string) {
-  if (props.locked || record.value.passed) return
+  if (props.locked || record.value.submitted) return
 
   const selected = record.value.selectedIds
   record.value = {
     ...record.value,
-    wrongItemId: null,
     selectedIds: selected.includes(id) ? selected.filter((item) => item !== id) : [...selected, id],
   }
 }
 
 function getOptionType(id: string) {
-  if (record.value.wrongItemId === id) return 'danger'
-  if (record.value.selectedIds.includes(id)) return record.value.passed ? 'success' : 'primary'
-  return 'default'
+  return record.value.selectedIds.includes(id) ? 'primary' : 'default'
 }
 
 function confirmSelection() {
-  if (props.locked || record.value.passed) return
-
-  emit('submit')
-
-  const required = [...props.requiredInstruments, ...props.requiredReagents]
-  const correct = record.value.selectedIds.length === required.length &&
-    required.every((id) => record.value.selectedIds.includes(id))
-
-  if (!correct) {
-    fail('仪器或试剂选择有误，已清空本模块作答，请从任务一重新开始。')
+  if (props.locked || record.value.submitted) return
+  if (!record.value.selectedIds.length) {
+    ElMessage.warning('请选择仪器或试剂后再提交')
     return
   }
-
-  record.value = { ...record.value, passed: true }
-  emit('pass')
+  record.value = {
+    ...record.value, studentAnswer: [...record.value.selectedIds], submitted: true,
+  }
+  emit('submit')
 }
+
 </script>
 
 <style scoped>

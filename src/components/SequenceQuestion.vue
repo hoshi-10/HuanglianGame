@@ -3,14 +3,14 @@
     <p class="experiment-question">
       请按正确的实验操作顺序依次选择，排列完成后点击“确认答案”。
     </p>
-    <p v-if="!record.passed" class="sequence-hint">
+    <p v-if="!record.submitted" class="sequence-hint">
       点击已排列的步骤可撤销该项
     </p>
 
     <div class="sequence-heading">
       <h3 class="sequence-title">已排列步骤</h3>
       <el-button
-        v-if="record.selectedIds.length > 0 && !record.passed"
+        v-if="record.selectedIds.length > 0 && !record.submitted"
         size="small"
         :disabled="locked"
         @click="clearSelection"
@@ -25,8 +25,8 @@
         :key="item.id"
         hide-label
         :content="item.content"
-        :type="record.passed ? 'success' : 'default'"
-        :disabled="locked || record.passed"
+        type="default"
+        :disabled="locked || record.submitted"
         @select="removeStep(item.id)"
       />
     </div>
@@ -39,12 +39,13 @@
         hide-label
         :content="item.content"
         :type="record.selectedIds.includes(item.id) ? 'primary' : 'default'"
-        :disabled="locked || record.passed || record.selectedIds.includes(item.id)"
+        :disabled="locked || record.submitted || record.selectedIds.includes(item.id)"
         @select="selectStep(item.id)"
       />
     </div>
 
-    <div v-if="!record.passed" class="sequence-actions">
+    <p v-if="record.submitted" class="sequence-hint">已提交</p>
+    <div v-if="!record.submitted" class="sequence-actions">
       <el-button type="primary" :disabled="locked" @click="confirmAnswer">
         确认答案
       </el-button>
@@ -54,6 +55,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { ElMessage } from 'element-plus'
 import AnswerOption from './AnswerOption.vue'
 import { isCorrectSequence, type SequenceRecord, type SequenceStep } from '../stores/answerRecords'
 
@@ -61,8 +63,6 @@ const props = defineProps<{ steps: SequenceStep[]; locked: boolean }>()
 const record = defineModel<SequenceRecord>({ required: true })
 const emit = defineEmits<{
   (event: 'submit'): void
-  (event: 'pass'): void
-  (event: 'fail', message: string): void
 }>()
 const stepMap = computed(() => new Map(props.steps.map((step) => [step.id, step])))
 
@@ -100,12 +100,12 @@ if (!record.value.optionIds.length) {
 }
 
 function selectStep(id: string) {
-  if (props.locked || record.value.passed || record.value.selectedIds.includes(id)) return
+  if (props.locked || record.value.submitted || record.value.selectedIds.includes(id)) return
   record.value = { ...record.value, selectedIds: [...record.value.selectedIds, id] }
 }
 
 function removeStep(id: string) {
-  if (props.locked || record.value.passed) return
+  if (props.locked || record.value.submitted) return
   record.value = {
     ...record.value,
     selectedIds: record.value.selectedIds.filter((item) => item !== id),
@@ -113,20 +113,22 @@ function removeStep(id: string) {
 }
 
 function clearSelection() {
-  if (props.locked || record.value.passed) return
+  if (props.locked || record.value.submitted) return
   record.value = { ...record.value, selectedIds: [] }
 }
 
 function confirmAnswer() {
-  if (props.locked || record.value.passed) return
-  emit('submit')
-  if (!isCorrectSequence(record.value.selectedIds, props.steps)) {
-    emit('fail', '步骤未排列完整或顺序有误，已返回本模块任务一，请重新开始。')
+  if (props.locked || record.value.submitted) return
+  if (record.value.selectedIds.length !== props.steps.length) {
+    ElMessage.warning('请排列全部步骤后再提交')
     return
   }
-  record.value = { ...record.value, passed: true }
-  emit('pass')
+  record.value = {
+    ...record.value, studentAnswer: [...record.value.selectedIds], submitted: true,
+  }
+  emit('submit')
 }
+
 </script>
 
 <style scoped>

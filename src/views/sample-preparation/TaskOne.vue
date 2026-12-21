@@ -8,14 +8,11 @@
 
     <MaterialSelection
       v-model="record.selection"
-      :required-instruments="['wfzytp', 'zxp', 'ehs']"
-      :required-reagents="['hlfm']"
       :locked="locked"
       @submit="emit('submit')"
-      @fail="emit('fail', $event)"
     />
 
-    <div v-if="record.selection.passed" class="experiment-actions">
+    <div v-if="record.selection.submitted" class="experiment-actions">
       <el-button
         type="primary"
         class="experiment-primary-button"
@@ -40,11 +37,10 @@ const props = defineProps<{ locked: boolean }>()
 const emit = defineEmits<{
   (event: 'next'): void
   (event: 'submit'): void
-  (event: 'fail', message: string): void
 }>()
 
 function confirmOperation() {
-  if (props.locked || !record.value.selection.passed) return
+  if (props.locked || !record.value.selection.submitted) return
   record.value.operationCompleted = true
   emit('next')
 }

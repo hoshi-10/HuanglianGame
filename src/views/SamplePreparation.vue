@@ -5,44 +5,26 @@
         <h1 class="experiment-title">黄连供试品制备</h1>
       </div>
 
-      <div v-if="record.failureMessage" class="failure-result" role="alert">
-        <el-alert
-          title="本次操作有误，已返回任务一，请重新开始"
-          :description="record.failureMessage"
-          type="error"
-          :closable="false"
-          show-icon
-        />
-      </div>
-
-      <div :key="attempt">
+      <div>
         <TaskOne
           v-if="record.currentTask === 1"
           :locked="false"
-          @submit="clearFailureMessage"
           @next="goTaskTwo"
-          @fail="handleFailure"
         />
         <TaskTwo
           v-else-if="record.currentTask === 2"
           :locked="false"
-          @submit="clearFailureMessage"
           @complete="completeTaskTwo"
-          @fail="handleFailure"
         />
         <TaskThree
           v-else-if="record.currentTask === 3"
           :locked="false"
-          @submit="clearFailureMessage"
           @next="goTaskFour"
-          @fail="handleFailure"
         />
         <TaskFour
           v-else
           :locked="false"
-          @submit="clearFailureMessage"
           @finish="finishModule"
-          @fail="handleFailure"
         />
       </div>
 
@@ -52,7 +34,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
 import { useExperimentStore } from '../stores/experiment'
@@ -67,40 +49,21 @@ const experimentStore = useExperimentStore()
 const router = useRouter()
 const route = useRoute()
 const record = computed(() => experimentStore.samplePreparation)
-const attempt = ref(0)
 
 watch(() => route.fullPath, () => window.scrollTo({ top: 0 }))
 
 function goTaskTwo() {
   if (record.value.currentTask !== 1 || !record.value.taskOne.operationCompleted) return
-  clearFailureMessage()
   router.push({ name: 'SamplePreparation', query: { task: '2' } })
-}
-
-function handleFailure(message: string) {
-  // 判错后立即清空整个模块，刷新只能恢复重新开始后的任务一。
-  experimentStore.resetSamplePreparation(message)
-  attempt.value += 1
-  ElMessage.error('操作有误，已返回本模块任务一，请重新开始')
-  router.replace({ name: 'SamplePreparation', query: { task: '1' } })
-  window.scrollTo({ top: 0 })
-}
-
-function clearFailureMessage() {
-  if (record.value.failureMessage) {
-    record.value.failureMessage = ''
-  }
 }
 
 function completeTaskTwo() {
   if (record.value.currentTask !== 2 || !record.value.taskTwo.completed) return
-  clearFailureMessage()
   router.push({ name: 'SamplePreparation', query: { task: '3' } })
 }
 
 function goTaskFour() {
   if (record.value.currentTask !== 3 || !record.value.taskThree.operationCompleted) return
-  clearFailureMessage()
   router.push({ name: 'SamplePreparation', query: { task: '4' } })
 }
 

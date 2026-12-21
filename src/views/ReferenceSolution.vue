@@ -48,60 +48,16 @@
   />
 
 </div>
-      <!-- 答题结果 -->
-      <div v-if="answered" class="answer-result">
-
-        <el-alert
-          v-if="isCorrect"
-          title="回答正确！"
-          description="恭喜你，成功选择了最优方案！"
-          type="success"
-          :closable="false"
-          show-icon
-        />
-
-        <el-alert
-          v-else
-          title="这次没关系！"
-          description="请重新开始本模块，再次选择正确的配制方案。"
-          type="error"
-          :closable="false"
-          show-icon
-        />
-
-        <!-- 选项解析 -->
-        <el-card class="explanation-card" shadow="never">
-          <template #header>
-            <span class="explanation-title">选项解析</span>
-          </template>
-
-          <div class="explanation-item">
-            药典凡例中明确指出，精密称定应精确至所取重量的千分之一。这意味着，如果需要称取5mg的对照品，精确度需要达到0.001mg，即百万分之一的准确度。然而，一般的实验室配备的是十万分之一的微量天平，因此，为了确保称量的准确性，称取量应至少为10mg，最好不少于8mg。
-          </div>
-        </el-card>
-
-        <!-- 正确答案：进入下一页 -->
-        <div v-if="isCorrect" class="experiment-actions">
-          <el-button
-            type="primary"
-            class="experiment-primary-button"
-            @click="goNext"
-          >
+      <div class="experiment-actions">
+        <el-button v-if="!answered" type="primary" class="experiment-primary-button" @click="submitAnswer">
+          提交答案
+        </el-button>
+        <template v-else>
+          <p class="experiment-text">已提交</p>
+          <el-button type="primary" class="experiment-primary-button" @click="goNext">
             进入下一页
           </el-button>
-        </div>
-
-        <!-- 错误答案：重新开始当前模块 -->
-        <div v-else class="experiment-actions">
-          <el-button
-            type="primary"
-            class="experiment-primary-button"
-            @click="restartModule"
-          >
-            重新开始本模块
-          </el-button>
-        </div>
-
+        </template>
       </div>
 
     </div>
@@ -129,10 +85,8 @@ const experimentStore = useExperimentStore()
 const { referenceAnswer: selectedAnswer } = storeToRefs(experimentStore)
 
 // 是否已经答题
-const answered = computed(() => selectedAnswer.value !== null)
+const answered = computed(() => experimentStore.referenceRecord.submitted)
 
-// 是否回答正确
-const isCorrect = computed(() => selectedAnswer.value === 'B')
 
 // 选择答案
 function selectAnswer(option: AnswerOption) {
@@ -143,24 +97,15 @@ function selectAnswer(option: AnswerOption) {
   selectedAnswer.value = option
 }
 
-// 根据答题结果设置选项颜色
+// 仅显示学生选择，不提前公布对错。
 function getOptionType(option: AnswerOption) {
-  if (!answered.value) {
-    return 'default'
-  }
-
-  if (option === 'B') {
-    return 'success'
-  }
-
-  if (option === selectedAnswer.value) {
-    return 'danger'
-  }
-
-  return 'default'
+  return option === selectedAnswer.value ? 'primary' : 'default'
+}
+function submitAnswer() {
+  if (!experimentStore.submitReference()) ElMessage.warning('请选择答案后再提交')
 }
 
-// 回答正确，进入下一页
+// 提交后即可进入下一页。
 function goNext() {
   const success = experimentStore.completeModule('ReferenceSolution')
 
@@ -169,15 +114,10 @@ function goNext() {
       name: 'SamplePreparation',
     })
   } else {
-    ElMessage.error('进入下一关失败，请重试')
+    ElMessage.error('请先提交答案')
   }
 }
 
-// 重试时清空当前模块的答案，正常返回与刷新不清空。
-function restartModule() {
-  selectedAnswer.value = null
-  window.scrollTo({ top: 0 })
-}
 </script>
 
 <style scoped>
