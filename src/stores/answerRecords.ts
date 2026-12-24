@@ -33,7 +33,7 @@ export function createMobilePhaseRecord() {
   return {
     currentStage: 'preparation' as 'preparation' | 'ph',
     selection: createSelectionRecord(), sequence: createSequenceRecord(),
-    basicCompleted: false, phSequence: createSequenceRecord(), phDraft: 7,
+    basicCompleted: false, phSequence: createSequenceRecord(),
   }
 }
 export function createDeterminationRecord() {

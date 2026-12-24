@@ -10,22 +10,17 @@ export const MODULE_ORDER = [
   'Preview', 'ReferenceSolution', 'SamplePreparation', 'MobilePhase', 'Determination', 'Chromatogram',
 ] as const
 export type ModuleName = typeof MODULE_ORDER[number]
-export type PhStatus = 'unset' | 'qualified' | 'abnormal'
-export type ChromatogramType = 'normal' | 'abnormal' | null
 
 export const useExperimentStore = defineStore('experiment', () => {
   const currentModule = ref<ModuleName>('Preview')
   const completedModules = ref<ModuleName[]>([])
   const currentTaskStep = ref(1)
-  const phValue = ref<number | null>(null)
-  const phStatus = computed<PhStatus>(() => phValue.value === null ? 'unset' :
-    phValue.value === 4 ? 'qualified' : 'abnormal')
   const referenceAnswer = ref<ReferenceAnswer | null>(null)
   const referenceRecord = ref({ studentAnswer: '', submitted: false })
   const samplePreparation = ref(createSampleRecord())
   const mobilePhase = ref(createMobilePhaseRecord())
   const determination = ref(createDeterminationRecord())
-  // 仅提供观察记录接口；三个图谱切换按钮在下一步接入。
+  // 三种图谱各记录一次观察状态。
   const observations = ref<Record<string, SubmittedAnswer>>({
     '3': { studentAnswer: '', submitted: false },
     '4': { studentAnswer: '', submitted: false },
@@ -36,7 +31,7 @@ export const useExperimentStore = defineStore('experiment', () => {
   function snapshot() {
     return {
       version: 2, currentModule: currentModule.value, completedModules: completedModules.value,
-      currentTaskStep: currentTaskStep.value, phValue: phValue.value,
+      currentTaskStep: currentTaskStep.value,
       referenceAnswer: referenceAnswer.value, referenceRecord: referenceRecord.value,
       samplePreparation: samplePreparation.value, mobilePhase: mobilePhase.value,
       determination: determination.value, observations: observations.value,
@@ -51,17 +46,18 @@ export const useExperimentStore = defineStore('experiment', () => {
       saved.completedModules.every(name => MODULE_ORDER.includes(name as ModuleName)) &&
       (saved.referenceAnswer === null || ['A', 'B', 'C'].includes(String(saved.referenceAnswer))) &&
       [1, 2, 3, 4].includes((saved.samplePreparation as ReturnType<typeof createSampleRecord>).currentTask) &&
-      ['preparation', 'ph'].includes((saved.mobilePhase as ReturnType<typeof createMobilePhaseRecord>).currentStage) &&
-      (saved.phValue === null || (Number.isInteger(saved.phValue) && Number(saved.phValue) >= 0 && Number(saved.phValue) <= 14))) {
+      ['preparation', 'ph'].includes((saved.mobilePhase as ReturnType<typeof createMobilePhaseRecord>).currentStage)) {
       const state = saved as unknown as ReturnType<typeof snapshot>
       currentModule.value = state.currentModule
       completedModules.value = [...new Set(state.completedModules)]
       currentTaskStep.value = state.currentTaskStep
-      phValue.value = state.phValue
       referenceAnswer.value = state.referenceAnswer
       referenceRecord.value = state.referenceRecord
       samplePreparation.value = state.samplePreparation
-      mobilePhase.value = state.mobilePhase
+      // 兼容已有 v2 缓存，仅恢复保留字段。
+      const mobile = state.mobilePhase
+      mobilePhase.value = { currentStage: mobile.currentStage, selection: mobile.selection,
+        sequence: mobile.sequence, basicCompleted: mobile.basicCompleted, phSequence: mobile.phSequence }
       determination.value = state.determination
       observations.value = state.observations
     }
@@ -69,7 +65,7 @@ export const useExperimentStore = defineStore('experiment', () => {
     // 缓存损坏或存储禁用时使用初始状态，不读取旧版通关记录。
   }
   watch(
-    [currentModule, completedModules, currentTaskStep, phValue, referenceAnswer, referenceRecord,
+    [currentModule, completedModules, currentTaskStep, referenceAnswer, referenceRecord,
       samplePreparation, mobilePhase, determination, observations],
     () => {
       try { localStorage.setItem(storageKey, JSON.stringify(snapshot())) } catch {
@@ -112,9 +108,7 @@ export const useExperimentStore = defineStore('experiment', () => {
     currentModule.value !== 'Preview' || referenceAnswer.value !== null ||
     JSON.stringify(samplePreparation.value) !== JSON.stringify(createSampleRecord()) ||
     JSON.stringify(mobilePhase.value) !== JSON.stringify(createMobilePhaseRecord()) ||
-    determination.value.instrumentSelected || phValue.value !== null)
-  const chromatogramType = computed<ChromatogramType>(() => phValue.value === null ? null :
-    phValue.value === 4 ? 'normal' : 'abnormal')
+    determination.value.instrumentSelected)
 
   function isModuleUnlocked(name: string) {
     const index = MODULE_ORDER.indexOf(name as ModuleName)
@@ -131,12 +125,6 @@ export const useExperimentStore = defineStore('experiment', () => {
     referenceRecord.value = { studentAnswer: referenceAnswer.value, submitted: true }
     return true
   }
-  function setPhValue(value: number) {
-    if (phValue.value !== null || !mobilePhase.value.phSequence.submitted ||
-      !Number.isInteger(value) || value < 0 || value > 14) return false
-    phValue.value = value
-    return true
-  }
   function confirmObservation(ph: 3 | 4 | 5) {
     if (!completedModules.value.includes('Determination')) return false
     const record = observations.value[String(ph)]!
@@ -150,7 +138,7 @@ export const useExperimentStore = defineStore('experiment', () => {
     if (name === 'ReferenceSolution' && !referenceRecord.value.submitted) return false
     if (name === 'SamplePreparation' && !samplePreparation.value.taskFour.completed) return false
     if (name === 'MobilePhase' && (!mobilePhase.value.basicCompleted ||
-      !mobilePhase.value.phSequence.submitted || phValue.value === null)) return false
+      !mobilePhase.value.phSequence.submitted)) return false
     if (name === 'Determination' && !determination.value.balancePrepared) return false
     if (name === 'Chromatogram' && !Object.values(observations.value).every(record => record.submitted)) return false
     if (!completedModules.value.includes(name)) completedModules.value.push(name)
@@ -162,7 +150,6 @@ export const useExperimentStore = defineStore('experiment', () => {
     currentModule.value = 'Preview'
     completedModules.value = []
     currentTaskStep.value = 1
-    phValue.value = null
     referenceAnswer.value = null
     referenceRecord.value = { studentAnswer: '', submitted: false }
     samplePreparation.value = createSampleRecord()
@@ -171,11 +158,11 @@ export const useExperimentStore = defineStore('experiment', () => {
     for (const ph of ['3', '4', '5']) observations.value[ph] = { studentAnswer: '', submitted: false }
   }
   return {
-    currentModule, completedModules, currentTaskStep, phValue, phStatus, referenceAnswer, referenceRecord,
+    currentModule, completedModules, currentTaskStep, referenceAnswer, referenceRecord,
     samplePreparation, mobilePhase, determination, observations,
     questionResults, totalScore, maxScore, moduleScores, wrongQuestions,
-    progress, hasProgress, isExperimentComplete, chromatogramType,
-    isModuleUnlocked, setCurrentModule, setCurrentTaskStep, submitReference, setPhValue,
+    progress, hasProgress, isExperimentComplete,
+    isModuleUnlocked, setCurrentModule, setCurrentTaskStep, submitReference,
     confirmObservation, completeModule, resetExperiment,
   }
 })

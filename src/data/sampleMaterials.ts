@@ -19,7 +19,7 @@ export const instruments = createMaterials('仪器组一', [
   ['zxp', '锥形瓶'],
   ['ddg', '滴定管'],
   ['yyg', '移液管'],
-  ['dg', '滴管'],
+  ['dg', '胶头滴管'],
   ['fyld', '分液漏斗'],
   ['lt', '量筒'],
   ['tl-gjb', '薄层用硅胶板'],

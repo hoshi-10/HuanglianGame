@@ -48,16 +48,11 @@
   />
 
 </div>
-      <div class="experiment-actions">
-        <el-button v-if="!answered" type="primary" class="experiment-primary-button" @click="submitAnswer">
-          提交答案
+      <p v-if="answered" class="experiment-text">已提交</p>
+      <div v-if="answered" class="experiment-actions">
+        <el-button type="primary" class="experiment-primary-button" @click="goNext">
+          继续实验
         </el-button>
-        <template v-else>
-          <p class="experiment-text">已提交</p>
-          <el-button type="primary" class="experiment-primary-button" @click="goNext">
-            进入下一页
-          </el-button>
-        </template>
       </div>
 
     </div>
@@ -95,14 +90,12 @@ function selectAnswer(option: AnswerOption) {
   }
 
   selectedAnswer.value = option
+  if (experimentStore.submitReference()) goNext()
 }
 
 // 仅显示学生选择，不提前公布对错。
 function getOptionType(option: AnswerOption) {
   return option === selectedAnswer.value ? 'primary' : 'default'
-}
-function submitAnswer() {
-  if (!experimentStore.submitReference()) ElMessage.warning('请选择答案后再提交')
 }
 
 // 提交后即可进入下一页。
