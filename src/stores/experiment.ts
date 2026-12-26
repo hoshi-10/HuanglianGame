@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import {
   createSampleRecord, createMobilePhaseRecord, createDeterminationRecord,
-  isObject, matchesRecord, type ReferenceAnswer,
+  createCalibrationRecord, isObject, matchesRecord, type ReferenceAnswer,
 } from './answerRecords'
 import { questions, gradeQuestion, type SubmittedAnswer } from '../data/assessment'
 
@@ -40,6 +40,10 @@ export const useExperimentStore = defineStore('experiment', () => {
   try {
     const raw = localStorage.getItem(storageKey)
     const saved: unknown = raw ? JSON.parse(raw) : null
+    // 新题补入旧缓存，保留已有作答与观察记录。
+    if (isObject(saved) && isObject(saved.mobilePhase) && saved.mobilePhase.calibration === undefined) {
+      saved.mobilePhase.calibration = createCalibrationRecord()
+    }
     if (isObject(saved) && saved.version === 2 && matchesRecord(saved, snapshot()) &&
       MODULE_ORDER.includes(saved.currentModule as ModuleName) &&
       Array.isArray(saved.completedModules) &&
@@ -57,9 +61,20 @@ export const useExperimentStore = defineStore('experiment', () => {
       // 兼容已有 v2 缓存，仅恢复保留字段。
       const mobile = state.mobilePhase
       mobilePhase.value = { currentStage: mobile.currentStage, selection: mobile.selection,
-        sequence: mobile.sequence, basicCompleted: mobile.basicCompleted, phSequence: mobile.phSequence }
-      determination.value = state.determination
+        sequence: mobile.sequence, basicCompleted: mobile.basicCompleted, phSequence: mobile.phSequence,
+        calibration: mobile.calibration }
+      const measured = state.determination
+      determination.value = { instrumentAnswer: measured.instrumentAnswer,
+        filterAnswer: measured.filterAnswer, instrumentSelected: measured.instrumentSelected,
+        filterConfirmed: measured.filterConfirmed, parametersConfirmed: measured.parametersConfirmed }
       observations.value = state.observations
+      // 旧版已完成实验需补交新题；不清空已有答案。
+      if (!mobile.calibration.submitted && completedModules.value.includes('MobilePhase')) {
+        completedModules.value = completedModules.value.filter(name => MODULE_ORDER.indexOf(name) < 3)
+        currentModule.value = 'MobilePhase'
+        mobilePhase.value.currentStage = 'ph'
+        currentTaskStep.value = 2
+      }
     }
   } catch {
     // 缓存损坏或存储禁用时使用初始状态，不读取旧版通关记录。
@@ -84,8 +99,11 @@ export const useExperimentStore = defineStore('experiment', () => {
       'sample-four': sample.taskFour.selection, 'sample-sequence': sample.taskFour.sequence,
       'mobile-selection': mobile.selection, 'mobile-sequence': mobile.sequence,
       'ph-sequence': mobile.phSequence,
-      'observe-3': observations.value['3']!, 'observe-4': observations.value['4']!,
-      'observe-5': observations.value['5']!,
+      'ph-calibration': mobile.calibration,
+      'determination-filter': {
+        studentAnswer: determination.value.filterAnswer ?? '',
+        submitted: determination.value.filterConfirmed,
+      },
     }
     return questions.map(question => {
       const record = records[question.id]!
@@ -125,6 +143,14 @@ export const useExperimentStore = defineStore('experiment', () => {
     referenceRecord.value = { studentAnswer: referenceAnswer.value, submitted: true }
     return true
   }
+  function submitCalibration() {
+    const record = mobilePhase.value.calibration
+    if (!mobilePhase.value.phSequence.submitted || record.submitted ||
+      !['A', 'B', 'C'].includes(record.positioning) || !['A', 'B', 'C'].includes(record.slope)) return false
+    record.studentAnswer = [record.positioning, record.slope]
+    record.submitted = true
+    return true
+  }
   function confirmObservation(ph: 3 | 4 | 5) {
     if (!completedModules.value.includes('Determination')) return false
     const record = observations.value[String(ph)]!
@@ -139,7 +165,8 @@ export const useExperimentStore = defineStore('experiment', () => {
     if (name === 'SamplePreparation' && !samplePreparation.value.taskFour.completed) return false
     if (name === 'MobilePhase' && (!mobilePhase.value.basicCompleted ||
       !mobilePhase.value.phSequence.submitted)) return false
-    if (name === 'Determination' && !determination.value.balancePrepared) return false
+    if (name === 'Determination' && (!determination.value.instrumentSelected ||
+      !determination.value.filterConfirmed || !determination.value.parametersConfirmed)) return false
     if (name === 'Chromatogram' && !Object.values(observations.value).every(record => record.submitted)) return false
     if (!completedModules.value.includes(name)) completedModules.value.push(name)
     const next = MODULE_ORDER[MODULE_ORDER.indexOf(name) + 1]
@@ -162,7 +189,7 @@ export const useExperimentStore = defineStore('experiment', () => {
     samplePreparation, mobilePhase, determination, observations,
     questionResults, totalScore, maxScore, moduleScores, wrongQuestions,
     progress, hasProgress, isExperimentComplete,
-    isModuleUnlocked, setCurrentModule, setCurrentTaskStep, submitReference,
+    isModuleUnlocked, setCurrentModule, setCurrentTaskStep, submitReference, submitCalibration,
     confirmObservation, completeModule, resetExperiment,
   }
 })

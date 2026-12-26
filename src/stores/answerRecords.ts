@@ -12,6 +12,9 @@ export const createSelectionRecord = (): SelectionRecord => ({
 export const createSequenceRecord = (): SequenceRecord => ({
   ...createSelectionRecord(), optionIds: [],
 })
+export const createCalibrationRecord = () => ({
+  positioning: '', slope: '', studentAnswer: ['', ''], submitted: false,
+})
 export function isCorrectSequence(ids: string[], steps: SequenceStep[]): boolean {
   const operations = new Map(steps.map(step => [step.id, step.operation]))
   return ids.length === steps.length && new Set(ids).size === ids.length &&
@@ -34,13 +37,14 @@ export function createMobilePhaseRecord() {
     currentStage: 'preparation' as 'preparation' | 'ph',
     selection: createSelectionRecord(), sequence: createSequenceRecord(),
     basicCompleted: false, phSequence: createSequenceRecord(),
+    calibration: createCalibrationRecord(),
   }
 }
 export function createDeterminationRecord() {
   return {
     instrumentAnswer: null as string | null, filterAnswer: null as string | null,
     instrumentSelected: false, filterConfirmed: false,
-    parametersConfirmed: false, balancePrepared: false,
+    parametersConfirmed: false,
   }
 }
 export function isObject(value: unknown): value is Record<string, unknown> {

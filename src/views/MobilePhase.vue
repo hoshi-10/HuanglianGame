@@ -80,7 +80,7 @@ function finishModule() {
   if (store.completeModule('MobilePhase')) {
     router.push({ name: 'Determination' })
   } else {
-    ElMessage.error('请先完成基础配制和 pH 计操作')
+    ElMessage.error('请先完成基础配制、pH 计操作和校准缓冲溶液选择')
   }
 }
 

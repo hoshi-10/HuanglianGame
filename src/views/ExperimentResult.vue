@@ -56,9 +56,7 @@
       <section class="result-section">
         <h2 class="section-title">课后思考</h2>
         <ol class="thinking-questions">
-          <li>如果将该流动相乙腈比例提高，色谱图会有什么变化？</li>
           <li>分离哪些成分需要调节流动相pH值？</li>
-          <li>如何判断色谱分离结果的优劣？</li>
         </ol>
       </section>
     </div>
@@ -70,7 +68,7 @@ import { computed } from 'vue'
 import { useExperimentStore, type ModuleName } from '../stores/experiment'
 import { instruments, reagents } from '../data/sampleMaterials'
 import { mobilePhaseGroups } from '../data/mobilePhaseMaterials'
-import type { QuestionConfig, StudentAnswer } from '../data/assessment'
+import { calibrationOptions, type QuestionConfig, type StudentAnswer } from '../data/assessment'
 
 defineOptions({ name: 'ExperimentResultPage' })
 
@@ -91,6 +89,16 @@ const materialNames = new Map([
 
 function formatAnswer(question: QuestionConfig, answer: StudentAnswer): string {
   const values = Array.isArray(answer) ? answer : [answer]
+  if (question.options) {
+    return values.map(id => question.options?.find(option => option.id === id)?.content ?? id).join('、') || '未作答'
+  }
+  if (question.kind === 'paired') {
+    const label = (id?: string) => {
+      const option = calibrationOptions.find(item => item.id === id)
+      return option ? `${option.id}：${option.content}` : '未选择'
+    }
+    return `定位校正：${label(values[0])}；斜率校正：${label(values[1])}`
+  }
   if (question.kind === 'multiple') {
     return values.map(id => materialNames.get(id) ?? id).join('、') || '未选择'
   }

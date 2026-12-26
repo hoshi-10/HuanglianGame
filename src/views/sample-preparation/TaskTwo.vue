@@ -14,7 +14,10 @@
 
     <div v-if="record.selection.submitted" class="volume-question">
       <p class="experiment-question">
-        分别量取盐酸和甲醇于放置有称好并过筛的黄连粉末的锥形瓶中。
+        分别量取盐酸_____mL和甲醇_____mL于放置有称好并过筛的黄连粉末的锥形瓶中。
+      </p>
+      <p class="experiment-text">
+        混合液<strong>临用现配</strong>，甲醇与盐酸均易挥发，久置比例漂移。
       </p>
       <el-form label-position="top" class="volume-form" @submit.prevent="confirmVolumes">
         <el-form-item label="盐酸（mL）">
